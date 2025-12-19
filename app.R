@@ -3,6 +3,7 @@
 library(shiny)
 library(dplyr)
 library(DT)  
+library(googlesheets4)
 
 # Load saved data
 picksfinal <- readRDS("picksfinal.rds")
