@@ -12,7 +12,7 @@ library(DT) # ensure DT is loaded here
 
 # Load your saved data
 picksfinal <- readRDS("picksfinal.rds")
-teamlist <- readRDS("teamlist.rds")
+# teamlist <- readRDS("teamlist.rds")
 
 gs4_deauth()
 
@@ -27,10 +27,7 @@ update_results <- function() {
     )
   
   results <- picksfinal %>%
-    inner_join(livegames, by = "game_id") %>%
-    rename(pick_id= team_id.x,
-           fav_id = team_id.y,
-           und_id = team_id) %>%
+    inner_join(livegames, by = "game_id")  %>%
     mutate(fav_points = ifelse(
       completed == TRUE & home_id == fav_id, home_points,
       ifelse(
@@ -51,20 +48,9 @@ update_results <- function() {
                                          TRUE ~ fav_id),
                                NA)
            ,
-           points = ifelse(
-             grepl("2 points", game),
-             ifelse(pick_id == winning_id, 2, 0),
-             ifelse(
-               grepl("4 points", game),
-               ifelse(pick_id == winning_id, 4, 0),
-               ifelse(
-                 grepl("6 points", game),
-                 ifelse(pick_id == winning_id, 6, 0),
-                 ifelse(pick_id == winning_id, 1, 0)
-               )
-             )
+           points = ifelse(pick_id == winning_id, `CLAuS Bowl Points`, 0)
            )
-    )
+  
   
   standings <- results %>%
     group_by(Name) %>%
@@ -72,11 +58,12 @@ update_results <- function() {
     arrange(desc(points))
   
   webpage_picks <- results %>%
-    select( game,  Date, `Time (EST)`, Name, pick,  Favorite, fav_points, Underdog, und_points, Spread, pick_id, fav_id, und_id, winning_id, completed, points) %>%
-    left_join(teamlist, by = c("winning_id" = "team_id")) %>%
-    mutate(winner = ifelse(winning_id == 0, "Push", pick.y)) %>%
-    select(-pick.y, -pick_id, -fav_id, -und_id, -winning_id) %>%
-    rename(Game = game,  Pick = pick.x ,`Und. Score`= und_points ,   `Fav. Score` = fav_points,   Winner = winner)
+    select( game = Bowl,  Date, `Time (EST)` = Time, Name, pick,  Favorite, fav_points, Underdog, und_points, Spread, pick_id, fav_id, und_id, winning_id, completed, points) |> 
+    mutate(Winner = case_when(winning_id==fav_id ~ Favorite, 
+                              winning_id==und_id ~ Underdog, 
+                              TRUE ~ "Push")) |> 
+    select(-fav_id, -und_id, -pick_id) |> 
+    select(game, Date,`Time (EST)` ,Name , pick , Favorite, fav_points, Underdog, und_points, Spread , Winner, points, completed)
   
   list(standings = standings, webpage_picks = webpage_picks)
 }
@@ -157,7 +144,7 @@ server <- function(input, output, session) {
         columns = c("Game", "Date", "Time (EST)", "Name", "Pick", "Favorite", "Fav. Score", "Underdog", "Und. Score", "Spread", "Winner", "points", "completed"),
         valueColumns = "points",
         backgroundColor = styleEqual(
-          c(0, 1, 2, 4,6), # possible values: 0=incorrect, 1=correct normal bowl, 3=correct semifinal, 5=correct championship
+          c(0, 1, 2, 4, 6), # possible values: 0=incorrect, 1=correct normal bowl, 3=correct semifinal, 5=correct championship
           c("#ffe6e6", "#e6ffe2", "#e6ffe6", "#e6ffe6", "#e6ffe6") # green for correct picks (1,3,5), red for incorrect (0)
         )
       )
@@ -167,6 +154,4 @@ server <- function(input, output, session) {
 
 # Run the application
 shinyApp(ui = ui, server = server)
-
-
 
