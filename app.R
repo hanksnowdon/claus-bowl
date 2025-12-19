@@ -2,19 +2,10 @@
 
 library(shiny)
 library(dplyr)
-# library(tibble)
 library(DT)  
-# library(stringr)
-# library(readr)
-# library(tidyr)
-# library(googlesheets4)
-# library(purrr)
 
-
-
-# Load your saved data
+# Load saved data
 picksfinal <- readRDS("picksfinal.rds")
-# teamlist <- readRDS("teamlist.rds")
 
 googlesheets4::gs4_deauth()
 
@@ -75,7 +66,7 @@ update_results <- function() {
 data_cache <- reactiveVal(update_results())
 
 # Define UI
-ui <- navbarPage("CLAuS Bowl 2024",
+ui <- navbarPage("CLAuS Bowl 2025",
                  
                  # Standings Page
                  tabPanel("Standings",
