@@ -56,7 +56,7 @@ update_results <- function() {
                               winning_id==und_id ~ Underdog, 
                               completed == FALSE ~ "",
                               TRUE ~ "Push"),
-          Date = format(as.Date(Date), "%b %d, %Y"))) |> 
+          Date = format(as.Date(Date), "%b %d, %Y")) |> 
     select(-fav_id, -und_id, -pick_id) |> 
     select(game, Date,`Time (EST)` ,Name , pick , Favorite, fav_points, Underdog, und_points, Spread , Winner, points, completed)
   
