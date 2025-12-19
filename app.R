@@ -1,29 +1,31 @@
-# app.R
+# # app.R
+
 library(shiny)
 library(dplyr)
-library(tibble)
+# library(tibble)
+library(DT)  
 # library(stringr)
-library(readr)
-library(tidyr)
-library(googlesheets4)
-library(purrr)
-library(DT) # ensure DT is loaded here
+# library(readr)
+# library(tidyr)
+# library(googlesheets4)
+# library(purrr)
+
 
 
 # Load your saved data
 picksfinal <- readRDS("picksfinal.rds")
 # teamlist <- readRDS("teamlist.rds")
 
-gs4_deauth()
+googlesheets4::gs4_deauth()
 
 sheet_url <- "https://docs.google.com/spreadsheets/d/1AqCmTVOOt_Cr7oRm61tQ8690VBjfufa4BS-1igNqMCc/edit?usp=sharing"
  
 # Function to fetch the latest game info
 update_results <- function() {
-  livegames <- read_sheet(sheet_url, sheet = "Games")  %>%
+  livegames <- googlesheets4::read_sheet(sheet_url, sheet = "Games")  %>%
     mutate(
-      home_points = map_dbl(home_points, ~ as.numeric(.x[[1]])),
-      away_points = map_dbl(away_points, ~ as.numeric(.x[[1]]))
+      home_points = purrr::map_dbl(home_points, ~ as.numeric(.x[[1]])),
+      away_points = purrr::map_dbl(away_points, ~ as.numeric(.x[[1]]))
     )
   
   results <- picksfinal %>%
@@ -72,7 +74,7 @@ update_results <- function() {
 data_cache <- reactiveVal(update_results())
 
 # Define UI
-ui <- navbarPage("CLAuS Bowl 2025",
+ui <- navbarPage("CLAuS Bowl 2024",
                  
                  # Standings Page
                  tabPanel("Standings",
