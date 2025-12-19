@@ -63,6 +63,7 @@ update_results <- function() {
     select( game = Bowl,  Date, `Time (EST)` = Time, Name, pick,  Favorite, fav_points, Underdog, und_points, Spread, pick_id, fav_id, und_id, winning_id, completed, points) |> 
     mutate(Winner = case_when(winning_id==fav_id ~ Favorite, 
                               winning_id==und_id ~ Underdog, 
+                              completed == 'false' ~ "",
                               TRUE ~ "Push")) |> 
     select(-fav_id, -und_id, -pick_id) |> 
     select(game, Date,`Time (EST)` ,Name , pick , Favorite, fav_points, Underdog, und_points, Spread , Winner, points, completed)
