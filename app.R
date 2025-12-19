@@ -72,7 +72,7 @@ update_results <- function() {
 data_cache <- reactiveVal(update_results())
 
 # Define UI
-ui <- navbarPage("CLAuS Bowl 2024",
+ui <- navbarPage("CLAuS Bowl 2025",
                  
                  # Standings Page
                  tabPanel("Standings",
