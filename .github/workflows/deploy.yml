@@ -1,8 +1,8 @@
 name: Deploy CLAuS Shiny App
 
 on:
-  #push:
-  #  branches: [ main ]  # or your default branch name
+  push:
+    branches: [ main ]  # or your default branch name
   schedule:
     - cron: '0 0 * * *' # Runs every night at midnight UTC
   workflow_dispatch:
