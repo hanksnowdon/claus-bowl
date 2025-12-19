@@ -29,8 +29,8 @@ jobs:
           restore-keys: ${{ runner.os }}-r-
 
       - name: Install dependencies
-        run: Rscript -e 'install.packages(c("remotes","shiny","dplyr","rsconnect","googlesheets4","DT"), repos="https://packagemanager.rstudio.com/cran/latest")'
-
+        run: Rscript -e 'install.packages(c("remotes"))' && Rscript -e 'remotes::install_cran(c("shiny","googlesheets4","dplyr","rsconnect", "DT"))'
+      
       - name: Generate updated standings and results
         run: Rscript -e 'source("app.R", local=TRUE)' 
 
