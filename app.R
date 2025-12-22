@@ -7,7 +7,7 @@ library(stringr)
 # library(googlesheets4)
 
 # Load saved data
-picksfinal <- readRDS("C:/claus_standings_24-main/claus_standings_24/picksfinal.rds")
+picksfinal <- readRDS("picksfinal.rds")
 
 # googlesheets4::gs4_deauth()
 
