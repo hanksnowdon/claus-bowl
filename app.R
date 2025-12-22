@@ -4,36 +4,36 @@ library(shiny)
 library(dplyr)
 library(DT)  
 library(stringr)
-# library(googlesheets4)
+library(googlesheets4)
 
 # Load saved data
 picksfinal <- readRDS("picksfinal.rds")
 
-# googlesheets4::gs4_deauth()
+googlesheets4::gs4_deauth()
 
-# sheet_url <- "https://docs.google.com/spreadsheets/d/1AqCmTVOOt_Cr7oRm61tQ8690VBjfufa4BS-1igNqMCc/edit?usp=sharing"
+sheet_url <- "https://docs.google.com/spreadsheets/d/1AqCmTVOOt_Cr7oRm61tQ8690VBjfufa4BS-1igNqMCc/edit?usp=sharing"
  
 # Function to fetch the latest game info
 update_results <- function() {
 
   # Get API key from environment
-  api_key <- Sys.getenv("CFBD_API_KEY")
-  if (nchar(api_key) > 0) {
-    Sys.setenv(CFBD_API_KEY = api_key)
-  }
+#  api_key <- Sys.getenv("CFBD_API_KEY")
+#  if (nchar(api_key) > 0) {
+#    Sys.setenv(CFBD_API_KEY = api_key)
+#  }
 
-  livegames <- cfbfastR::cfbd_game_info(2025, season_type = "postseason") %>% 
-    filter(home_division != "iii" & 
-             home_division != "ii" & 
-             !stringr::str_detect(notes, "(FCS|SWAC) Championship")) %>% 
-    select(game_id, start_date, completed, home_id, home_team, home_points, away_id, away_team, away_points, notes)
+#  livegames <- cfbfastR::cfbd_game_info(2025, season_type = "postseason") %>% 
+#    filter(home_division != "iii" & 
+#             home_division != "ii" & 
+#             !stringr::str_detect(notes, "(FCS|SWAC) Championship")) %>% 
+#    select(game_id, start_date, completed, home_id, home_team, home_points, away_id, away_team, away_points, notes)
   
 
-  # livegames <- googlesheets4::read_sheet(sheet_url, sheet = "Games")  %>%
-  #   mutate(
-  #     home_points = purrr::map_dbl(home_points, ~ as.numeric(.x[[1]])),
-  #     away_points = purrr::map_dbl(away_points, ~ as.numeric(.x[[1]]))
-  #   )
+   livegames <- googlesheets4::read_sheet(sheet_url, sheet = "Games")  %>%
+     mutate(
+       home_points = purrr::map_dbl(home_points, ~ as.numeric(.x[[1]])),
+       away_points = purrr::map_dbl(away_points, ~ as.numeric(.x[[1]]))
+     )
   
   results <- picksfinal %>%
     inner_join(livegames, by = "game_id")  %>%
