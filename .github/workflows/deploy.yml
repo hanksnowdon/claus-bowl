@@ -28,7 +28,7 @@ jobs:
           restore-keys: ${{ runner.os }}-r-
 
       - name: Install dependencies
-        run: Rscript -e 'install.packages(c("remotes"))' && Rscript -e 'remotes::install_cran(c("shiny","dplyr","rsconnect", "DT", "cfbfastR", "stringr"))'
+        run: Rscript -e 'install.packages(c("remotes"))' && Rscript -e 'remotes::install_cran(c("shiny","googlesheets4", "dplyr","rsconnect", "DT", "cfbfastR", "stringr"))'
       
       - name: Create .Renviron file
         run: echo 'CFBD_API_KEY="${{ secrets.CFB_SECRET }}"' > .Renviron
