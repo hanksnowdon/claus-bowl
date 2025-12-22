@@ -20,7 +20,6 @@ jobs:
           r-version: '4.3'
           use-public-rspm: true
 
-
       - name: Cache R packages
         uses: actions/cache@v4
         with:
@@ -29,11 +28,11 @@ jobs:
           restore-keys: ${{ runner.os }}-r-
 
       - name: Install dependencies
-        run: Rscript -e 'install.packages(c("remotes"))' && Rscript -e 'remotes::install_cran(c("shiny","googlesheets4","dplyr","rsconnect", "DT"))'
+        run: Rscript -e 'install.packages(c("remotes"))' && Rscript -e 'remotes::install_cran(c("shiny","dplyr","rsconnect", "DT", "cfbfastR", "stringr"))'
       
-      - name: Generate updated standings and results
-        run: Rscript -e 'source("app.R", local=TRUE)' 
-
+      - name: Create .Renviron file
+        run: echo 'CFBD_API_KEY="${{ secrets.CFB_SECRET }}"' > .Renviron
+      
       - name: Deploy to shinyapps.io
         env:
           SHINYAPPS_ACCOUNT_NAME: ${{ secrets.SHINYAPPS_ACCOUNT_NAME }}
