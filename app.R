@@ -3,22 +3,37 @@
 library(shiny)
 library(dplyr)
 library(DT)  
-library(googlesheets4)
+library(stringr)
+# library(googlesheets4)
 
 # Load saved data
-picksfinal <- readRDS("picksfinal.rds")
+picksfinal <- readRDS("C:/claus_standings_24-main/claus_standings_24/picksfinal.rds")
 
-googlesheets4::gs4_deauth()
+# googlesheets4::gs4_deauth()
 
-sheet_url <- "https://docs.google.com/spreadsheets/d/1AqCmTVOOt_Cr7oRm61tQ8690VBjfufa4BS-1igNqMCc/edit?usp=sharing"
+# sheet_url <- "https://docs.google.com/spreadsheets/d/1AqCmTVOOt_Cr7oRm61tQ8690VBjfufa4BS-1igNqMCc/edit?usp=sharing"
  
 # Function to fetch the latest game info
 update_results <- function() {
-  livegames <- googlesheets4::read_sheet(sheet_url, sheet = "Games")  %>%
-    mutate(
-      home_points = purrr::map_dbl(home_points, ~ as.numeric(.x[[1]])),
-      away_points = purrr::map_dbl(away_points, ~ as.numeric(.x[[1]]))
-    )
+
+  # Get API key from environment
+  api_key <- Sys.getenv("CFBD_API_KEY")
+  if (nchar(api_key) > 0) {
+    Sys.setenv(CFBD_API_KEY = api_key)
+  }
+
+  livegames <- cfbfastR::cfbd_game_info(2025, season_type = "postseason") %>% 
+    filter(home_division != "iii" & 
+             home_division != "ii" & 
+             !stringr::str_detect(notes, "(FCS|SWAC) Championship")) %>% 
+    select(game_id, start_date, completed, home_id, home_team, home_points, away_id, away_team, away_points, notes)
+  
+
+  # livegames <- googlesheets4::read_sheet(sheet_url, sheet = "Games")  %>%
+  #   mutate(
+  #     home_points = purrr::map_dbl(home_points, ~ as.numeric(.x[[1]])),
+  #     away_points = purrr::map_dbl(away_points, ~ as.numeric(.x[[1]]))
+  #   )
   
   results <- picksfinal %>%
     inner_join(livegames, by = "game_id")  %>%
@@ -52,14 +67,14 @@ update_results <- function() {
     arrange(desc(points))
   
   webpage_picks <- results %>%
-    select( game = Bowl,  Date, `Time (EST)` = Time, Name, pick,  Favorite, fav_points, Underdog, und_points, Spread, pick_id, fav_id, und_id, winning_id, completed, points) |> 
+    select( Game = Bowl,  Date, `Time (EST)` = Time, Name, Pick = pick,  Favorite, `Fav. Score` = fav_points, Underdog, `Und. Score` = und_points, Spread, pick_id, fav_id, und_id, winning_id, Completed = completed, Points = points) |> 
     mutate(Winner = case_when(winning_id==fav_id ~ Favorite, 
                               winning_id==und_id ~ Underdog, 
                               completed == FALSE ~ "",
                               TRUE ~ "Push"),
           Date = format(as.Date(Date), "%b %d, %Y")) |> 
     select(-fav_id, -und_id, -pick_id) |> 
-    select(game, Date,`Time (EST)` ,Name , pick , Favorite, fav_points, Underdog, und_points, Spread , Winner, points, completed)
+    select(Game, Date,`Time (EST)` ,Name , Pick , Favorite, `Fav. Score`, Underdog, `Und. Score`, Spread , Winner, Points, Completed)
   
   list(standings = standings, webpage_picks = webpage_picks)
 }
@@ -137,7 +152,7 @@ server <- function(input, output, session) {
               rownames = FALSE) %>%
       formatStyle(
         # Assume 'points' is numeric (0 or 1, or could be >1 if semifinal)
-        columns = c("Game", "Date", "Time (EST)", "Name", "Pick", "Favorite", "Fav. Score", "Underdog", "Und. Score", "Spread", "Winner", "points", "completed"),
+        columns = c("Game", "Date", "Time (EST)", "Name", "Pick", "Favorite", "Fav. Score", "Underdog", "Und. Score", "Spread", "Winner", "Points", "Completed"),
         valueColumns = "points",
         backgroundColor = styleEqual(
           c(0, 1, 2, 4, 6), # possible values: 0=incorrect, 1=correct normal bowl, 3=correct semifinal, 5=correct championship
@@ -150,4 +165,3 @@ server <- function(input, output, session) {
 
 # Run the application
 shinyApp(ui = ui, server = server)
-
