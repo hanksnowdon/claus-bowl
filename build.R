@@ -111,7 +111,7 @@ score_line <- function(i) {
 
 game_html <- sapply(seq_len(nrow(games)), function(i) {
   g <- games[i, ]
-  matchup <- if (g$fav == "TBD") "Teams TBD" else sprintf("%s favored by %s over %s", team_html(g$fav), g$spread, team_html(g$und))
+  matchup <- if (g$fav == "TBD") "Teams TBD" else sprintf("%s favored by %s over %s", esc(g$fav), g$spread, esc(g$und))
   when <- if (g$time == "") fmt_date(g$date) else paste0(fmt_date(g$date), " &middot; ", g$time, " ET")
   side_list <- function(side) {
     who <- players[which(picks[i, ] == side)]
@@ -119,8 +119,8 @@ game_html <- sapply(seq_len(nrow(games)), function(i) {
     sprintf("<div%s><b>%s (%d)</b><br>%s</div>", cls, team_html(team(i, side)), length(who), esc(paste(who, collapse = ", ")))
   }
   sprintf(
-    "<details><summary>%s &middot; %s &middot; %s pt%s<br><span class=\"muted\">%s</span>%s</summary><div class=\"sides\">%s%s</div></details>",
-    when, esc(g$bowl), g$value, ifelse(g$value == 1, "", "s"), matchup, score_line(i),
+    "<details><summary>%s &middot; %s%s<br><span class=\"muted\">%s</span>%s</summary><div class=\"sides\">%s%s</div></details>",
+    when, esc(g$bowl), ifelse(g$value == 1, "", paste0(" &middot; ", g$value, " pts")), matchup, score_line(i),
     side_list("fav"), side_list("und")
   )
 })
@@ -129,11 +129,12 @@ person_html <- sapply(players, function(p) {
   rows <- sapply(seq_len(nrow(games)), function(i) {
     s <- picks[i, p]
     pick <- if (is.na(s)) "&ndash;" else team_html(team(i, s))
+    spread <- if (is.na(s) || is.na(games$spread[i])) "" else paste0(if (s == "fav") "&minus;" else "+", games$spread[i])
     pts <- earned[i, p]
     cls <- if (is.na(pts)) "" else if (games$winner[i] == "push") " class=\"push\"" else if (pts > 0) " class=\"win\"" else " class=\"loss\""
-    sprintf("<tr%s><td>%s</td><td>%s</td><td>%s</td></tr>", cls, esc(games$bowl[i]), pick, ifelse(is.na(pts), "", pts))
+    sprintf("<tr%s><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>", cls, esc(games$bowl[i]), pick, spread, ifelse(is.na(pts), "", pts))
   })
-  sprintf("<details><summary>%s &middot; %s pts</summary><table><tr><th>Game</th><th>Pick</th><th>Pts</th></tr>%s</table></details>",
+  sprintf("<details><summary>%s &middot; %s pts</summary><table><tr><th>Game</th><th>Pick</th><th>Spread</th><th>Pts</th></tr>%s</table></details>",
           esc(p), totals[p], paste(rows, collapse = ""))
 })
 
@@ -161,7 +162,7 @@ page <- paste0(
   '<p class="muted">Updated ', updated, '</p>',
   '<nav><button class="on" data-tab="standings">Standings</button><button data-tab="games">Games</button><button data-tab="people">Picks by person</button></nav>',
   '<section id="standings"><table><tr><th>#</th><th>Name</th><th>Pts</th></tr>', paste(standings_rows, collapse = ""), '</table></section>',
-  '<section id="games" hidden><p class="muted">Tap a game to see who picked each side.</p>', paste(game_html, collapse = ""), '</section>',
+  '<section id="games" hidden><p class="muted">Tap a game to see who picked each team.</p>', paste(game_html, collapse = ""), '</section>',
   '<section id="people" hidden>', paste(person_html, collapse = ""), '</section>',
   # Tab switching: show the section matching the clicked button
   '<script>document.querySelectorAll("nav button").forEach(b => b.onclick = () => {',
