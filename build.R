@@ -140,6 +140,19 @@ person_html <- sapply(players, function(p) {
 
 standings_rows <- sprintf("<tr><td>%s</td><td>%s</td><td>%s</td></tr>", standings$rank, esc(standings$name), standings$pts)
 
+# Games tab groups, by game date relative to today (Eastern); empty groups are left out
+today <- as.Date(format(Sys.time(), "%Y-%m-%d", tz = "America/New_York"))
+game_group <- function(title, idx) {
+  if (length(idx) == 0) return("")
+  paste0("<h3>", title, "</h3>", paste(game_html[idx], collapse = ""))
+}
+games_tab <- paste0(
+  game_group("Today", which(games$date == today)),
+  game_group("Yesterday", which(games$date == today - 1)),
+  game_group("Upcoming", which(games$date > today)),
+  game_group("Earlier", rev(which(games$date < today - 1)))  # most recent first
+)
+
 season <- format(min(games$date), "%Y")
 updated <- format(Sys.time(), "%b %d, %I:%M %p ET", tz = "America/New_York")
 
@@ -148,7 +161,7 @@ page <- paste0(
   '<meta name="viewport" content="width=device-width, initial-scale=1">',
   '<title>CLAuS Bowl ', season, '</title><style>',
   'body{font-family:system-ui,sans-serif;max-width:40rem;margin:0 auto;padding:1rem;line-height:1.4;color:#222;background:#fff}',
-  'h1{margin:0}',
+  'h1{margin:0}h3{margin:1.5rem 0 0;font-size:1rem;text-transform:uppercase;letter-spacing:.05em;color:#666}',
   'nav{display:flex;gap:.5rem;margin:1rem 0}nav button{flex:1;padding:.5rem;font:inherit;border:1px solid #ccc;background:#f5f5f5;border-radius:4px}',
   'nav button.on{background:#222;color:#fff;border-color:#222}',
   'table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.3rem .4rem;border-bottom:1px solid #eee}',
@@ -162,7 +175,7 @@ page <- paste0(
   '<p class="muted">Updated ', updated, '</p>',
   '<nav><button class="on" data-tab="standings">Standings</button><button data-tab="games">Games</button><button data-tab="people">Picks by person</button></nav>',
   '<section id="standings"><table><tr><th>#</th><th>Name</th><th>Pts</th></tr>', paste(standings_rows, collapse = ""), '</table></section>',
-  '<section id="games" hidden><p class="muted">Tap a game to see who picked each team.</p>', paste(game_html, collapse = ""), '</section>',
+  '<section id="games" hidden><p class="muted">Tap a game to see who picked each team.</p>', games_tab, '</section>',
   '<section id="people" hidden>', paste(person_html, collapse = ""), '</section>',
   # Tab switching: show the section matching the clicked button
   '<script>document.querySelectorAll("nav button").forEach(b => b.onclick = () => {',
