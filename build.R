@@ -30,13 +30,12 @@ games <- data.frame(
 picks <- sapply(sheet[players], function(v) ifelse(grepl("^Favorite", v), "fav", ifelse(grepl("^Underdog", v), "und", NA)))
 
 # ---- Scores from CFBD ----
-get_scores <- function(year) {
+cfbd <- function(path) {
   key <- Sys.getenv("CFBD_API_KEY")
   if (key == "") return(NULL)
   h <- curl::new_handle()
   curl::handle_setheaders(h, Authorization = paste("Bearer", key))
-  url <- sprintf("https://api.collegefootballdata.com/games?year=%d&seasonType=postseason", year)
-  res <- curl::curl_fetch_memory(url, handle = h)
+  res <- curl::curl_fetch_memory(paste0("https://api.collegefootballdata.com", path), handle = h)
   if (res$status_code != 200) stop("CFBD request failed: ", res$status_code)
   fromJSON(rawToChar(res$content))
 }
@@ -44,8 +43,21 @@ get_scores <- function(year) {
 games$fav_pts <- NA
 games$und_pts <- NA
 games$done <- FALSE
+games$time <- ""
 
-live <- get_scores(as.integer(format(min(games$date), "%Y")))
+# Kickoff time as e.g. "7p" or "12:30p" (Eastern)
+fmt_time <- function(start) {
+  t <- as.POSIXct(start, format = "%Y-%m-%dT%H:%M", tz = "UTC")
+  s <- tolower(format(t, "%I:%M%p", tz = "America/New_York"))
+  sub("m$", "", sub(":00", "", sub("^0", "", s)))
+}
+
+live <- cfbd(sprintf("/games?year=%s&seasonType=postseason", format(min(games$date), "%Y")))
+
+# Team logos: CFBD school name -> ESPN logo URL (CFBD team ids match ESPN's)
+logos <- if (is.null(live)) c() else
+  setNames(sprintf("https://a.espncdn.com/i/teamlogos/ncaa/500/%s.png", c(live$homeId, live$awayId)),
+           c(live$homeTeam, live$awayTeam))
 if (!is.null(live)) {
   live$day <- as.Date(substr(live$startDate, 1, 10))
   for (i in seq_len(nrow(games))) {
@@ -62,13 +74,15 @@ if (!is.null(live)) {
     games$fav_pts[i] <- if (fav_home) g$homePoints else g$awayPoints
     games$und_pts[i] <- if (fav_home) g$awayPoints else g$homePoints
     games$done[i] <- isTRUE(g$completed)
+    if (!isTRUE(g$startTimeTBD)) games$time[i] <- fmt_time(g$startDate)
   }
 }
 
-# Favorite must win by more than the spread to cover; a push goes to the favorite
-games$winner <- ifelse(games$done, ifelse(games$fav_pts - games$spread >= games$und_pts, "fav", "und"), NA)
+# Favorite must win by more than the spread to cover; landing exactly on the spread is a push
+margin <- games$fav_pts - games$spread - games$und_pts
+games$winner <- ifelse(games$done, ifelse(margin > 0, "fav", ifelse(margin < 0, "und", "push")), NA)
 
-# Points each player earned on each game (NA until the game is final)
+# Points each player earned on each game (NA until the game is final; 0 for everyone on a push)
 earned <- ifelse(picks == games$winner, games$value, 0)
 
 # ---- Standings ----
@@ -79,6 +93,13 @@ standings$rank <- rank(-standings$pts, ties.method = "min")
 
 # ---- HTML ----
 team <- function(i, side) if (side == "fav") games$fav[i] else games$und[i]
+
+# Team name with its logo in front (just the name if no logo is found)
+team_html <- function(name) {
+  url <- logos[fix_name(name)]
+  if (length(url) == 0 || is.na(url)) return(esc(name))
+  sprintf("<img class=\"logo\" src=\"%s\" alt=\"\" loading=\"lazy\">%s", url, esc(name))
+}
 fmt_date <- function(d) format(d, "%b %d")
 
 score_line <- function(i) {
@@ -90,15 +111,16 @@ score_line <- function(i) {
 
 game_html <- sapply(seq_len(nrow(games)), function(i) {
   g <- games[i, ]
-  matchup <- if (g$fav == "TBD") "Teams TBD" else sprintf("%s &minus;%s vs %s", esc(g$fav), g$spread, esc(g$und))
+  matchup <- if (g$fav == "TBD") "Teams TBD" else sprintf("%s favored by %s over %s", team_html(g$fav), g$spread, team_html(g$und))
+  when <- if (g$time == "") fmt_date(g$date) else paste0(fmt_date(g$date), " &middot; ", g$time, " ET")
   side_list <- function(side) {
     who <- players[which(picks[i, ] == side)]
-    cls <- if (is.na(g$winner)) "" else if (g$winner == side) " class=\"win\"" else " class=\"loss\""
-    sprintf("<div%s><b>%s (%d)</b><br>%s</div>", cls, esc(team(i, side)), length(who), esc(paste(who, collapse = ", ")))
+    cls <- if (is.na(g$winner)) "" else if (g$winner == "push") " class=\"push\"" else if (g$winner == side) " class=\"win\"" else " class=\"loss\""
+    sprintf("<div%s><b>%s (%d)</b><br>%s</div>", cls, team_html(team(i, side)), length(who), esc(paste(who, collapse = ", ")))
   }
   sprintf(
     "<details><summary>%s &middot; %s &middot; %s pt%s<br><span class=\"muted\">%s</span>%s</summary><div class=\"sides\">%s%s</div></details>",
-    fmt_date(g$date), esc(g$bowl), g$value, ifelse(g$value == 1, "", "s"), matchup, score_line(i),
+    when, esc(g$bowl), g$value, ifelse(g$value == 1, "", "s"), matchup, score_line(i),
     side_list("fav"), side_list("und")
   )
 })
@@ -106,9 +128,9 @@ game_html <- sapply(seq_len(nrow(games)), function(i) {
 person_html <- sapply(players, function(p) {
   rows <- sapply(seq_len(nrow(games)), function(i) {
     s <- picks[i, p]
-    pick <- if (is.na(s)) "&ndash;" else esc(team(i, s))
+    pick <- if (is.na(s)) "&ndash;" else team_html(team(i, s))
     pts <- earned[i, p]
-    cls <- if (is.na(pts)) "" else if (pts > 0) " class=\"win\"" else " class=\"loss\""
+    cls <- if (is.na(pts)) "" else if (games$winner[i] == "push") " class=\"push\"" else if (pts > 0) " class=\"win\"" else " class=\"loss\""
     sprintf("<tr%s><td>%s</td><td>%s</td><td>%s</td></tr>", cls, esc(games$bowl[i]), pick, ifelse(is.na(pts), "", pts))
   })
   sprintf("<details><summary>%s &middot; %s pts</summary><table><tr><th>Game</th><th>Pick</th><th>Pts</th></tr>%s</table></details>",
@@ -125,18 +147,26 @@ page <- paste0(
   '<meta name="viewport" content="width=device-width, initial-scale=1">',
   '<title>CLAuS Bowl ', season, '</title><style>',
   'body{font-family:system-ui,sans-serif;max-width:40rem;margin:0 auto;padding:1rem;line-height:1.4;color:#222;background:#fff}',
-  'h1{margin:0}h2{margin-top:2rem;border-bottom:1px solid #ccc}',
+  'h1{margin:0}',
+  'nav{display:flex;gap:.5rem;margin:1rem 0}nav button{flex:1;padding:.5rem;font:inherit;border:1px solid #ccc;background:#f5f5f5;border-radius:4px}',
+  'nav button.on{background:#222;color:#fff;border-color:#222}',
   'table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.3rem .4rem;border-bottom:1px solid #eee}',
   'details{border-bottom:1px solid #ddd;padding:.5rem 0}summary{cursor:pointer}',
+  '.logo{width:1.2em;height:1.2em;vertical-align:-.25em;margin-right:.25em}',
   '.muted{color:#666}.score{font-weight:600}',
   '.sides{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:.5rem}.sides div{padding:.4rem}',
-  '.win{background:#e3f4e1}.loss{background:#fbe5e5}',
+  '.win{background:#e3f4e1}.loss{background:#fbe5e5}.push{background:#fff3c4}',
   '</style></head><body>',
   '<h1>CLAuS Bowl ', season, '&ndash;', as.integer(season) + 1, '</h1>',
-  '<p class="muted">Updated ', updated, '. A family competition for fun only &ndash; no money involved.</p>',
-  '<h2>Standings</h2><table><tr><th>#</th><th>Name</th><th>Pts</th></tr>', paste(standings_rows, collapse = ""), '</table>',
-  '<h2>Games</h2><p class="muted">Tap a game to see who picked each side.</p>', paste(game_html, collapse = ""),
-  '<h2>Picks by person</h2>', paste(person_html, collapse = ""),
+  '<p class="muted">Updated ', updated, '</p>',
+  '<nav><button class="on" data-tab="standings">Standings</button><button data-tab="games">Games</button><button data-tab="people">Picks by person</button></nav>',
+  '<section id="standings"><table><tr><th>#</th><th>Name</th><th>Pts</th></tr>', paste(standings_rows, collapse = ""), '</table></section>',
+  '<section id="games" hidden><p class="muted">Tap a game to see who picked each side.</p>', paste(game_html, collapse = ""), '</section>',
+  '<section id="people" hidden>', paste(person_html, collapse = ""), '</section>',
+  # Tab switching: show the section matching the clicked button
+  '<script>document.querySelectorAll("nav button").forEach(b => b.onclick = () => {',
+  'document.querySelectorAll("section").forEach(s => s.hidden = s.id != b.dataset.tab);',
+  'document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x == b));});</script>',
   '</body></html>'
 )
 

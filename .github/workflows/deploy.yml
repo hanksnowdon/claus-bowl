@@ -4,7 +4,9 @@ on:
   push:
     branches: [ main ]
   schedule:
-    - cron: '0 * * 12,1 *'   # hourly during December and January (UTC)
+    # Hourly, 11am-midnight ET, Dec 15 - Jan 20 (times are UTC). Update the dates each season.
+    - cron: '0 16-23,0-5 15-31 12 *'
+    - cron: '0 16-23,0-5 1-20 1 *'
   workflow_dispatch:
 
 permissions:

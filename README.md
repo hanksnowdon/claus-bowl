@@ -8,7 +8,7 @@ Site: https://hanksnowdon.github.io/claus-bowl/
 
 - `picks.xlsx` holds the games, spreads, point values, and everyone's picks.
 - `build.R` reads the spreadsheet, gets scores from the CollegeFootballData API, and writes the page to `site/index.html`.
-- A GitHub Action (`.github/workflows/deploy.yml`) runs `build.R` and publishes the page. It runs on every push to `main`, every hour in December and January, and on demand from the Actions tab.
+- A GitHub Action (`.github/workflows/deploy.yml`) runs `build.R` and publishes the page. It runs on every push to `main`, every hour from 11am to midnight ET between Dec 15 and Jan 20 (update those dates in the workflow each season), and on demand from the Actions tab.
 
 ## When new picks come in (e.g. playoff matchups)
 
