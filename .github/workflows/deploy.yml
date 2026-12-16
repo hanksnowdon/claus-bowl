@@ -4,9 +4,9 @@ on:
   push:
     branches: [ main ]
   schedule:
-    # Hourly, 11am-midnight ET, Dec 15 - Jan 20 (times are UTC). Update the dates each season.
-    - cron: '0 16-23,0-5 15-31 12 *'
-    - cron: '0 16-23,0-5 1-20 1 *'
+    # Hourly at :17 (off-peak minute), 11am-midnight ET, Dec 15 - Jan 20 (times are UTC). Update the dates each season.
+    - cron: '17 16-23,0-5 15-31 12 *'
+    - cron: '17 16-23,0-5 1-20 1 *'
   workflow_dispatch:
 
 permissions:
